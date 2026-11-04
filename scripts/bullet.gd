@@ -21,11 +21,22 @@ var _first_cast_origin := Vector2.ZERO
 var _has_first_cast := false
 
 
-func setup(new_direction: Vector2, new_shooter: Tank, weapon: Weapon) -> void:
+func setup(
+	new_direction: Vector2,
+	new_shooter: Tank,
+	weapon: Weapon,
+	muzzle_position: Vector2 = Vector2.ZERO
+) -> void:
 	direction = new_direction.normalized()
 	shooter = new_shooter
 	if is_instance_valid(new_shooter):
-		_first_cast_origin = new_shooter.global_position
+		# Keep the first ray on the projectile's own line of flight, starting
+		# back at the hull centre plane. A shell spawned on an offset turret
+		# therefore still catches tanks standing right next to the hull.
+		var forward_offset := maxf(
+			(muzzle_position - new_shooter.global_position).dot(direction), 0.0
+		)
+		_first_cast_origin = muzzle_position - direction * forward_offset
 		_has_first_cast = true
 	if weapon != null:
 		max_distance = weapon.max_range

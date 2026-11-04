@@ -84,7 +84,7 @@ theme_override_colors/font_color = Color(0.6, 0.65, 0.58, 1)
 theme_override_font_sizes/font_size = 18
 text = "W / S - вперёд / назад
 A / D - правая / левая гусеница
-Мышь - башня
+Мышь - башня и пулемёт
 ЛКМ - основное орудие
 ПКМ - пулемёт"
 horizontal_alignment = 1

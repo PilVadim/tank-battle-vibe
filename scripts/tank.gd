@@ -13,6 +13,9 @@ const TRACK_HALF_LENGTH := 26.0
 const TRACK_HALF_WIDTH := 20.0
 const TURRET_SNAP_ANGLE := 0.006
 const FRONT_MARKER_X := 24.0
+## Pivot of the machine-gun turret in main-turret local space.
+const MACHINE_GUN_MOUNT := Vector2(-3.0, -7.0)
+const MACHINE_GUN_BARREL_LENGTH := 28.0
 
 @export var is_player := false
 @export var max_health := 2
@@ -21,6 +24,9 @@ const FRONT_MARKER_X := 24.0
 @export var turn_rate := 1.15
 @export var turret_max_speed := 2.0
 @export var turret_response := 9.0
+## The machine gun sits on its own small turret, so it can track twice as fast.
+@export var machine_gun_turret_max_speed := 4.0
+@export var machine_gun_turret_response := 16.0
 
 var health := 2.0
 var disabled := false
@@ -28,6 +34,8 @@ var active := false
 ## Turret direction in world space. Kept global so that turning the hull never
 ## drags the aim away from the mouse; _draw() compensates for the hull rotation.
 var turret_angle := 0.0
+## World-space direction of the machine-gun turret mounted on the main turret.
+var machine_gun_angle := 0.0
 var main_gun := MainGun.new()
 var machine_gun := MachineGun.new()
 
@@ -35,17 +43,20 @@ var _controller: TankController = null
 var _throttle := 0.0
 var _steer := 0.0
 var _turret_target := 0.0
+var _machine_gun_target := 0.0
 var _left_track := 0.0
 var _right_track := 0.0
 var _machine_gun_held := false
 var _hit_flash := 0.0
-var _muzzle_flash := 0.0
+var _main_muzzle_flash := 0.0
+var _machine_gun_muzzle_flash := 0.0
 
 
 func _ready() -> void:
 	add_to_group(&"tanks")
 	health = max_health
 	_turret_target = turret_angle
+	_machine_gun_target = machine_gun_angle
 	_install_controller()
 	queue_redraw()
 
@@ -81,6 +92,10 @@ func set_turret_target(angle: float) -> void:
 	_turret_target = wrapf(angle, -PI, PI)
 
 
+func set_machine_gun_target(angle: float) -> void:
+	_machine_gun_target = wrapf(angle, -PI, PI)
+
+
 func request_fire() -> void:
 	if disabled or not active:
 		return
@@ -113,7 +128,7 @@ func _physics_process(delta: float) -> void:
 		_controller.update(self, delta)
 
 	_apply_track_movement(delta)
-	_update_turret(delta)
+	_update_turrets(delta)
 
 
 func _apply_track_movement(delta: float) -> void:
@@ -138,25 +153,60 @@ func _apply_track_movement(delta: float) -> void:
 	move_and_slide()
 
 
-func _update_turret(delta: float) -> void:
-	var difference := wrapf(_turret_target - turret_angle, -PI, PI)
+func _update_turrets(delta: float) -> void:
+	var next_turret := _rotate_angle(
+		turret_angle, _turret_target, turret_max_speed, turret_response, delta
+	)
+	var next_machine_gun := _rotate_angle(
+		machine_gun_angle,
+		_machine_gun_target,
+		machine_gun_turret_max_speed,
+		machine_gun_turret_response,
+		delta
+	)
+	if (
+		not is_equal_approx(next_turret, turret_angle)
+		or not is_equal_approx(next_machine_gun, machine_gun_angle)
+	):
+		queue_redraw()
+	turret_angle = next_turret
+	machine_gun_angle = next_machine_gun
+
+
+func _rotate_angle(
+	current: float, target: float, max_speed: float, response: float, delta: float
+) -> float:
+	var difference := wrapf(target - current, -PI, PI)
 	if absf(difference) <= TURRET_SNAP_ANGLE:
-		if not is_equal_approx(turret_angle, _turret_target):
-			turret_angle = _turret_target
-			queue_redraw()
-		return
+		return target
 
 	# Proportional speed gives smooth acceleration and deceleration.
-	var speed := minf(absf(difference) * turret_response, turret_max_speed)
-	turret_angle = wrapf(turret_angle + signf(difference) * speed * delta, -PI, PI)
-	queue_redraw()
+	var speed := minf(absf(difference) * response, max_speed)
+	return wrapf(current + signf(difference) * speed * delta, -PI, PI)
+
+
+func machine_gun_pivot_position() -> Vector2:
+	return global_position + MACHINE_GUN_MOUNT.rotated(turret_angle)
+
+
+func machine_gun_muzzle_position() -> Vector2:
+	var direction := Vector2.RIGHT.rotated(machine_gun_angle)
+	return machine_gun_pivot_position() + direction * MACHINE_GUN_BARREL_LENGTH
 
 
 func _fire_weapon(weapon: Weapon) -> void:
 	weapon.consume()
-	_muzzle_flash = weapon.muzzle_flash_time
-	var direction := Vector2.RIGHT.rotated(turret_angle)
-	fired.emit(global_position + direction * MUZZLE_DISTANCE, direction, self, weapon)
+	var direction: Vector2
+	var muzzle_position: Vector2
+	if weapon is MachineGun:
+		_machine_gun_muzzle_flash = weapon.muzzle_flash_time
+		direction = Vector2.RIGHT.rotated(machine_gun_angle)
+		muzzle_position = machine_gun_muzzle_position()
+	else:
+		_main_muzzle_flash = weapon.muzzle_flash_time
+		direction = Vector2.RIGHT.rotated(turret_angle)
+		muzzle_position = global_position + direction * MUZZLE_DISTANCE
+	fired.emit(muzzle_position, direction, self, weapon)
 	queue_redraw()
 
 
@@ -164,8 +214,11 @@ func _update_flash_timers(delta: float) -> void:
 	if _hit_flash > 0.0:
 		_hit_flash = maxf(_hit_flash - delta, 0.0)
 		queue_redraw()
-	if _muzzle_flash > 0.0:
-		_muzzle_flash = maxf(_muzzle_flash - delta, 0.0)
+	if _main_muzzle_flash > 0.0:
+		_main_muzzle_flash = maxf(_main_muzzle_flash - delta, 0.0)
+		queue_redraw()
+	if _machine_gun_muzzle_flash > 0.0:
+		_machine_gun_muzzle_flash = maxf(_machine_gun_muzzle_flash - delta, 0.0)
 		queue_redraw()
 
 
@@ -227,8 +280,35 @@ func _draw() -> void:
 	draw_rect(Rect2(-12.0, -11.0, 24.0, 22.0), turret_color)
 	draw_rect(Rect2(-12.0, -11.0, 24.0, 22.0), turret_color.darkened(0.35), false, 2.0)
 	draw_line(Vector2(8.0, 0.0), Vector2(MUZZLE_DISTANCE, 0.0), barrel_color, 4.0)
-	if _muzzle_flash > 0.0:
+	if _main_muzzle_flash > 0.0:
 		draw_circle(Vector2(MUZZLE_DISTANCE + 3.0, 0.0), 4.5, Color(1.0, 0.82, 0.35, 0.9))
+
+	# Small machine-gun turret on top of the main turret. It keeps its own
+	# faster world-space angle, so the pivot is placed in main-turret space
+	# while the barrel itself is drawn with machine_gun_angle.
+	var machine_gun_turret_color := turret_color.lightened(0.28)
+	var machine_gun_barrel_color := barrel_color.lightened(0.35)
+	var machine_gun_pivot := MACHINE_GUN_MOUNT.rotated(turret_angle - rotation)
+	draw_set_transform(machine_gun_pivot, machine_gun_angle - rotation, Vector2.ONE)
+	draw_rect(Rect2(-5.0, -4.0, 10.0, 8.0), machine_gun_turret_color)
+	draw_rect(
+		Rect2(-5.0, -4.0, 10.0, 8.0),
+		machine_gun_turret_color.darkened(0.35),
+		false,
+		1.5
+	)
+	draw_line(
+		Vector2(3.0, 0.0),
+		Vector2(MACHINE_GUN_BARREL_LENGTH, 0.0),
+		machine_gun_barrel_color,
+		2.5
+	)
+	if _machine_gun_muzzle_flash > 0.0:
+		draw_circle(
+			Vector2(MACHINE_GUN_BARREL_LENGTH + 2.0, 0.0),
+			3.0,
+			Color(1.0, 0.92, 0.6, 0.95)
+		)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	var bar_width := 36.0

@@ -66,6 +66,7 @@ func _spawn_tank(player_controlled: bool, spawn_position: Vector2, facing: float
 	tank.position = spawn_position
 	tank.rotation = facing
 	tank.turret_angle = facing
+	tank.machine_gun_angle = facing
 	tanks_root.add_child(tank)
 	tank.died.connect(_on_tank_died)
 	tank.fired.connect(_on_tank_fired)
@@ -82,7 +83,7 @@ func _on_tank_fired(
 	if weapon == null or weapon.projectile_scene == null:
 		return
 	var bullet := weapon.projectile_scene.instantiate() as Bullet
-	bullet.setup(direction, shooter, weapon)
+	bullet.setup(direction, shooter, weapon, muzzle_position)
 	projectiles_root.add_child(bullet)
 	bullet.global_position = muzzle_position
 

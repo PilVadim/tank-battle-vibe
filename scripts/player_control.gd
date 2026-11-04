@@ -14,6 +14,8 @@ func update(tank, _delta: float) -> void:
 
 	var aim: float = (tank.get_global_mouse_position() - tank.global_position).angle()
 	tank.set_turret_target(aim)
+	# The machine gun sits on its own, faster turret and follows the same aim.
+	tank.set_machine_gun_target(aim)
 
 	# The right button fires the machine gun while held; it locks the main gun.
 	tank.set_machine_gun_trigger(Input.is_action_pressed("shoot_mg"))
