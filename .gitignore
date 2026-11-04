@@ -1,0 +1,68 @@
+# Godot-specific overrides
+# ========================
+.godot/
+.import/
+export_presets.cfg
+
+# Mono/C# specific builds
+# =======================
+.mono/
+data_*/
+mono_crash_*.log
+
+# Vector graphics editor formats
+# ==============================
+*.import
+
+# Godot editor temporary/local files
+# ==================================
+# Специфичные для конкретного разработчика настройки (например, открытые вкладки в редакторе)
+.project_metadata.cfg
+
+# Резервные копии и автосохранения плагинов
+*.tmp
+*.bak
+
+# Builds and Exports
+# ==================
+# Папка для ваших готовых сборок (если вы экспортируете игру внутрь репозитория)
+build/
+exports/
+dist/
+
+# Android и iOS экспорт
+android/
+ios/
+*.apk
+*.aab
+*.pck
+*.exe
+*.dmg
+*.app
+
+# Desktop / Console builds
+*.desktop
+*.x86
+*.x86_64
+*.appimage
+
+# HTML5 / Web export
+*.wasm
+*.js
+*.side.js
+
+# System and IDE Files
+# ====================
+# Локальные файлы редакторов кода (VS Code, JetBrains, Visual Studio)
+.vscode/
+.idea/
+*.sln
+*.csproj
+*.suo
+*.ntvs*
+*.njsproj
+*.sln.docstates
+
+# Файлы операционных систем
+.DS_Store
+Thumbs.db
