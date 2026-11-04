@@ -1,7 +1,8 @@
 class_name MainGun
 extends Weapon
 
-## Main cannon: single shot, full range and full damage.
+## Main cannon: single shot, full range and full damage. Its constants are
+## public so the machine gun can derive its own stats from them.
 
 const COOLDOWN := 0.275
 const MAX_RANGE := 900.0

@@ -44,6 +44,8 @@ script = ExtResource("3_battle")
 
 [node name="Projectiles" type="Node2D" parent="Battle"]
 
+[node name="Effects" type="Node2D" parent="Battle"]
+
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(0, 0)
 
@@ -84,7 +86,7 @@ theme_override_colors/font_color = Color(0.6, 0.65, 0.58, 1)
 theme_override_font_sizes/font_size = 18
 text = "W / S - вперёд / назад
 A / D - правая / левая гусеница
-Мышь - башня и пулемёт
+Мышь - наведение башни и пулемёта
 ЛКМ - основное орудие
 ПКМ - пулемёт"
 horizontal_alignment = 1
@@ -98,4 +100,3 @@ offset_bottom = 56.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.85, 0.88, 0.82, 1)
 theme_override_font_sizes/font_size = 20
-text = "ПРОЧНОСТЬ: 3 / 3        ПРОТИВНИКИ: 3 / 3"

@@ -1,8 +1,12 @@
 class_name TankAI
 extends TankController
 
-## Very simple random AI: picks new throttle/steering and turret angles
-## on timers, then fires occasionally without locking onto the player.
+## Very simple random AI: changes throttle, steering and both turret targets on
+## independent timers, then fires in short bursts. It never locks onto the
+## player on purpose.
+
+## Chance to switch from forward to reverse when a new driving phase starts.
+const REVERSE_CHANCE := 0.22
 
 var _throttle := 1.0
 var _steer := 0.0
@@ -26,9 +30,11 @@ func _ready() -> void:
 	_burst_timer = randf_range(1.5, 4.0)
 
 
-func update(tank, delta: float) -> void:
+func update(tank: Tank, delta: float) -> void:
 	if not _initialized:
 		_initialized = true
+		# Start from the tank's spawn direction instead of snapping the
+		# turrets to a fixed world angle.
 		_target_turret_angle = tank.turret_angle + randf_range(-PI, PI)
 		_target_machine_gun_angle = tank.machine_gun_angle + randf_range(-PI, PI)
 
@@ -36,7 +42,7 @@ func update(tank, delta: float) -> void:
 	if _move_timer <= 0.0:
 		_move_timer = randf_range(0.7, 1.9)
 		_steer = randf_range(-0.8, 0.8)
-		_throttle = -1.0 if randf() < 0.22 else 1.0
+		_throttle = -1.0 if randf() < REVERSE_CHANCE else 1.0
 
 	_aim_timer -= delta
 	if _aim_timer <= 0.0:
@@ -62,11 +68,14 @@ func update(tank, delta: float) -> void:
 		tank.request_fire()
 
 
-func _update_machine_gun(tank, delta: float) -> void:
+## Runs occasional machine-gun bursts. The main gun stays locked while a burst
+## is active, matching the player's controls.
+func _update_machine_gun(tank: Tank, delta: float) -> void:
 	if _burst_left > 0.0:
 		_burst_left = maxf(_burst_left - delta, 0.0)
 		tank.set_machine_gun_trigger(_burst_left > 0.0)
 		return
+
 	_burst_timer -= delta
 	if _burst_timer <= 0.0:
 		_burst_timer = randf_range(2.5, 5.5)

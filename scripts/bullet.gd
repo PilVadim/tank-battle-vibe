@@ -4,11 +4,19 @@ extends Node2D
 ## Projectile with a weapon-defined range, deceleration and damage falloff.
 ## Same-team tanks are ignored by the ray query, so bullets fly through them.
 
+## Emitted when the projectile hits a tank. The battle uses it for sparks and
+## other impact effects, keeping visuals out of the projectile itself.
+signal impacted(hit_position: Vector2, hit_direction: Vector2)
+
+## Layer 1 contains tanks, layer 2 contains arena walls.
 const COLLISION_MASK := 3
 const SAFETY_LIFETIME := 3.0
 
+## Normalised travel direction, fixed by setup().
 var direction := Vector2.RIGHT
+## Tank that fired the projectile; all tanks on its team are ignored.
 var shooter: Tank = null
+## Weapon-derived flight and damage values.
 var max_distance := 900.0
 var start_speed := 780.0
 var base_damage := 1.0
@@ -21,6 +29,8 @@ var _first_cast_origin := Vector2.ZERO
 var _has_first_cast := false
 
 
+## Configures the projectile. The muzzle position is needed because the
+## machine-gun barrel is offset from the hull centre.
 func setup(
 	new_direction: Vector2,
 	new_shooter: Tank,
@@ -80,7 +90,8 @@ func _physics_process(delta: float) -> void:
 		_has_first_cast = false
 		# The shell is drawn from the muzzle, but at point-blank range the
 		# muzzle can already be inside the target. The first ray therefore
-		# starts at the tank centre, so close targets cannot be skipped.
+		# starts on the shot line at the hull centre plane, so close targets
+		# cannot be skipped.
 		from = _first_cast_origin
 	var to := global_position + direction * step
 	var query := PhysicsRayQueryParameters2D.create(from, to, COLLISION_MASK)
@@ -92,8 +103,11 @@ func _physics_process(delta: float) -> void:
 		var collider: Object = hit["collider"]
 		if collider is Tank:
 			var hit_position: Vector2 = hit["position"]
-			var hit_distance := maxf(_traveled + (hit_position - global_position).dot(direction), 0.0)
+			var hit_distance := maxf(
+				_traveled + (hit_position - global_position).dot(direction), 0.0
+			)
 			(collider as Tank).take_damage(_damage_at(hit_distance))
+			impacted.emit(hit_position, direction)
 		global_position = hit["position"]
 		queue_free()
 		return

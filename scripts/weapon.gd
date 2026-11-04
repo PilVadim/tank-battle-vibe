@@ -4,13 +4,19 @@ extends RefCounted
 ## Shared weapon data and reload timer. Concrete weapons define their own
 ## reload time, range, damage and projectile scene in _init().
 
+## Seconds between two shots.
 var cooldown := 0.5
+## Maximum flight distance in pixels.
 var max_range := 900.0
+## Muzzle speed in pixels per second.
 var start_speed := 780.0
+## Damage before distance falloff is applied.
 var base_damage := 1.0
+## How long the muzzle flash stays visible after a shot.
 var muzzle_flash_time := 0.06
 var projectile_scene: PackedScene = null
 
+## Time left until the next shot can be fired.
 var _cooldown_left := 0.0
 
 

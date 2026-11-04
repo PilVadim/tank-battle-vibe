@@ -1,7 +1,8 @@
 class_name MachineGunBullet
 extends Bullet
 
-## White dash tracer fired by the machine gun.
+## White dash tracer fired by the machine gun. Movement, range and damage are
+## inherited from Bullet; only the visual is different.
 
 const DASH_LENGTH := 9.0
 const DASH_WIDTH := 2.0

@@ -1,13 +1,15 @@
 class_name MachineGun
 extends Weapon
 
-## Machine gun: automatic fire, half the main gun range, ten times less
-## damage per bullet and a four times faster reload. White dash tracers.
+## Machine gun: automatic fire, half the main gun range, ten times less damage
+## per bullet and a four times faster reload. Fires white dash tracers.
 
 const PROJECTILE_SCENE: PackedScene = preload("res://scenes/machine_gun_bullet.tscn")
 
 
 func _init() -> void:
+	## Every stat is expressed relative to the main gun, so tuning the cannon
+	## automatically keeps the machine gun balanced against it.
 	cooldown = MainGun.COOLDOWN / 4.0
 	max_range = MainGun.MAX_RANGE * 0.5
 	start_speed = MainGun.START_SPEED

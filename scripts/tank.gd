@@ -1,35 +1,87 @@
 class_name Tank
 extends CharacterBody2D
 
-## Tank body: health, track movement, turret, gun and schematic drawing.
-## Driving decisions come from a PlayerControl or TankAI child controller.
+## Tank body: health, track movement, two turrets, weapons and schematic
+## drawing. Driving decisions come from a PlayerControl or TankAI child
+## controller; the tank itself owns movement and combat state.
 
 signal died(tank: Tank)
 signal fired(muzzle_position: Vector2, direction: Vector2, shooter: Tank, weapon: Weapon)
 signal health_changed(current: float)
 
 const MUZZLE_DISTANCE := 40.0
-const TRACK_HALF_LENGTH := 26.0
-const TRACK_HALF_WIDTH := 20.0
-const TURRET_SNAP_ANGLE := 0.006
 const FRONT_MARKER_X := 24.0
-## Pivot of the machine-gun turret in main-turret local space.
+const TURRET_SNAP_ANGLE := 0.006
+const HIT_FLASH_TIME := 0.12
+
+# Hull and track geometry in tank-local coordinates.
+const HULL_HALF_WIDTH := 23.0
+const HULL_HALF_HEIGHT := 13.0
+const TRACK_HALF_LENGTH := 26.0
+const TRACK_HALF_THICKNESS := 4.0
+const TRACK_OFFSET_Y := 16.0
+const TRACK_HALF_WIDTH := TRACK_OFFSET_Y + TRACK_HALF_THICKNESS
+
+# Main turret and barrel geometry.
+const TURRET_HALF_WIDTH := 12.0
+const TURRET_HALF_HEIGHT := 11.0
+const BARREL_START := 8.0
+const BARREL_WIDTH := 4.0
+
+# The machine gun sits on its own small turret mounted on the main turret.
 const MACHINE_GUN_MOUNT := Vector2(-3.0, -7.0)
+const MACHINE_GUN_TURRET_HALF_WIDTH := 5.0
+const MACHINE_GUN_TURRET_HALF_HEIGHT := 4.0
+const MACHINE_GUN_BARREL_START := 3.0
 const MACHINE_GUN_BARREL_LENGTH := 28.0
+const MACHINE_GUN_BARREL_WIDTH := 2.5
+
+# Health bar drawn above the hull.
+const HEALTH_BAR_WIDTH := 36.0
+const HEALTH_BAR_HEIGHT := 4.0
+const HEALTH_BAR_Y := -31.0
+
+# Player, enemy and wreck palettes.
+const PLAYER_BODY_COLOR := Color("3f9f4b")
+const PLAYER_TRACK_COLOR := Color("1d4a24")
+const PLAYER_TURRET_COLOR := Color("58c468")
+const PLAYER_BARREL_COLOR := Color("2a6b33")
+const ENEMY_BODY_COLOR := Color("a35a48")
+const ENEMY_TRACK_COLOR := Color("4f2a24")
+const ENEMY_TURRET_COLOR := Color("c77762")
+const ENEMY_BARREL_COLOR := Color("6e3a2e")
+const WRECK_BODY_COLOR := Color("252525")
+const WRECK_TRACK_COLOR := Color("151515")
+const WRECK_TURRET_COLOR := Color("343434")
+const WRECK_BARREL_COLOR := Color("292929")
+const HEALTH_BAR_BACKGROUND := Color(0.04, 0.04, 0.04, 0.8)
+const PLAYER_HEALTH_COLOR := Color("67d477")
+const ENEMY_HEALTH_COLOR := Color("e47b60")
+const WRECK_HEALTH_COLOR := Color("3a3a3a")
+const HIT_FLASH_LIGHTEN := 0.45
+const MAIN_MUZZLE_FLASH_COLOR := Color(1.0, 0.82, 0.35, 0.9)
+const MACHINE_GUN_MUZZLE_FLASH_COLOR := Color(1.0, 0.92, 0.6, 0.95)
 
 @export var is_player := false
 @export var max_health := 2
+## Top speed of a single track in pixels per second.
 @export var max_track_speed := 112.0
+## How quickly each track reaches its requested speed.
 @export var track_acceleration := 900.0
+## Hull turn rate at the maximum difference between track speeds.
 @export var turn_rate := 1.15
+## Main turret smoothing: maximum angular speed and proportional response.
 @export var turret_max_speed := 2.0
 @export var turret_response := 9.0
-## The machine gun sits on its own small turret, so it can track twice as fast.
+## The machine-gun turret is lighter, so it tracks twice as fast.
 @export var machine_gun_turret_max_speed := 4.0
 @export var machine_gun_turret_response := 16.0
 
+## Current durability. Fractional because damage falls off with distance.
 var health := 2.0
+## A disabled tank is a wreck: it no longer moves, aims or fires.
 var disabled := false
+## Only active tanks react to controller input. The battle toggles this.
 var active := false
 ## Turret direction in world space. Kept global so that turning the hull never
 ## drags the aim away from the mouse; _draw() compensates for the hull rotation.
@@ -71,31 +123,39 @@ func _install_controller() -> void:
 	add_child(_controller)
 
 
+## Allows the tank to be driven and fired. Newly spawned tanks start active.
 func activate() -> void:
 	active = true
 
 
+## Stops input processing and all movement. Used for wrecks and at match end.
 func deactivate() -> void:
 	active = false
 	velocity = Vector2.ZERO
 	_throttle = 0.0
 	_steer = 0.0
+	_left_track = 0.0
+	_right_track = 0.0
 	_machine_gun_held = false
 
 
+## Sets the requested throttle and track steering in the range [-1, 1].
 func set_drive_input(throttle: float, steer: float) -> void:
 	_throttle = clampf(throttle, -1.0, 1.0)
 	_steer = clampf(steer, -1.0, 1.0)
 
 
+## Points the main turret at a world-space angle.
 func set_turret_target(angle: float) -> void:
 	_turret_target = wrapf(angle, -PI, PI)
 
 
+## Points the machine-gun turret at a world-space angle.
 func set_machine_gun_target(angle: float) -> void:
 	_machine_gun_target = wrapf(angle, -PI, PI)
 
 
+## Fires the main gun if it is loaded and the machine-gun trigger is released.
 func request_fire() -> void:
 	if disabled or not active:
 		return
@@ -106,6 +166,8 @@ func request_fire() -> void:
 	_fire_weapon(main_gun)
 
 
+## Holds or releases the machine-gun trigger. Holding it fires automatically
+## on every physics frame once the reload timer has elapsed.
 func set_machine_gun_trigger(held: bool) -> void:
 	if disabled or not active:
 		_machine_gun_held = false
@@ -144,10 +206,9 @@ func _apply_track_movement(delta: float) -> void:
 	var angular_step := angular_speed * delta
 	if not is_zero_approx(angular_step):
 		rotation += angular_step
-		# The turret keeps a world-space angle and _draw() subtracts the hull
-		# rotation, so the cached draw commands must be rebuilt after every
-		# turn. Without this the drawn turret follows the hull and snaps back
-		# to the real aim on the next redraw.
+		# Turret angles are world-space, so the cached draw commands must be
+		# rebuilt after every hull turn. Otherwise the drawn turret follows the
+		# hull until the next redraw and then snaps back to the real aim.
 		queue_redraw()
 	velocity = Vector2.RIGHT.rotated(rotation) * linear_speed
 	move_and_slide()
@@ -173,6 +234,8 @@ func _update_turrets(delta: float) -> void:
 	machine_gun_angle = next_machine_gun
 
 
+## Moves one turret angle toward its target. The proportional term makes both
+## turrets accelerate smoothly and slow down near the target.
 func _rotate_angle(
 	current: float, target: float, max_speed: float, response: float, delta: float
 ) -> float:
@@ -180,15 +243,16 @@ func _rotate_angle(
 	if absf(difference) <= TURRET_SNAP_ANGLE:
 		return target
 
-	# Proportional speed gives smooth acceleration and deceleration.
 	var speed := minf(absf(difference) * response, max_speed)
 	return wrapf(current + signf(difference) * speed * delta, -PI, PI)
 
 
+## World-space pivot of the machine-gun turret on top of the main turret.
 func machine_gun_pivot_position() -> Vector2:
 	return global_position + MACHINE_GUN_MOUNT.rotated(turret_angle)
 
 
+## World-space muzzle position of the machine gun.
 func machine_gun_muzzle_position() -> Vector2:
 	var direction := Vector2.RIGHT.rotated(machine_gun_angle)
 	return machine_gun_pivot_position() + direction * MACHINE_GUN_BARREL_LENGTH
@@ -211,22 +275,27 @@ func _fire_weapon(weapon: Weapon) -> void:
 
 
 func _update_flash_timers(delta: float) -> void:
+	var needs_redraw := false
 	if _hit_flash > 0.0:
 		_hit_flash = maxf(_hit_flash - delta, 0.0)
-		queue_redraw()
+		needs_redraw = true
 	if _main_muzzle_flash > 0.0:
 		_main_muzzle_flash = maxf(_main_muzzle_flash - delta, 0.0)
-		queue_redraw()
+		needs_redraw = true
 	if _machine_gun_muzzle_flash > 0.0:
 		_machine_gun_muzzle_flash = maxf(_machine_gun_muzzle_flash - delta, 0.0)
+		needs_redraw = true
+	if needs_redraw:
 		queue_redraw()
 
 
+## Applies damage. Fractional values are expected because ranged damage falls
+## off, and the HUD formats the remaining health accordingly.
 func take_damage(amount: float) -> void:
 	if disabled:
 		return
 	health = maxf(health - amount, 0.0)
-	_hit_flash = 0.12
+	_hit_flash = HIT_FLASH_TIME
 	health_changed.emit(health)
 	queue_redraw()
 	if health <= 0.0:
@@ -236,39 +305,53 @@ func take_damage(amount: float) -> void:
 func _die() -> void:
 	disabled = true
 	deactivate()
-	_left_track = 0.0
-	_right_track = 0.0
 	queue_redraw()
 	died.emit(self)
 
 
 func _draw() -> void:
-	var body_color := Color("3f9f4b")
-	var track_color := Color("1d4a24")
-	var turret_color := Color("58c468")
-	var barrel_color := Color("2a6b33")
+	var body_color := PLAYER_BODY_COLOR
+	var track_color := PLAYER_TRACK_COLOR
+	var turret_color := PLAYER_TURRET_COLOR
+	var barrel_color := PLAYER_BARREL_COLOR
 	if not is_player:
-		body_color = Color("a35a48")
-		track_color = Color("4f2a24")
-		turret_color = Color("c77762")
-		barrel_color = Color("6e3a2e")
+		body_color = ENEMY_BODY_COLOR
+		track_color = ENEMY_TRACK_COLOR
+		turret_color = ENEMY_TURRET_COLOR
+		barrel_color = ENEMY_BARREL_COLOR
 	if disabled:
-		body_color = Color("252525")
-		track_color = Color("151515")
-		turret_color = Color("343434")
-		barrel_color = Color("292929")
+		body_color = WRECK_BODY_COLOR
+		track_color = WRECK_TRACK_COLOR
+		turret_color = WRECK_TURRET_COLOR
+		barrel_color = WRECK_BARREL_COLOR
 	elif _hit_flash > 0.0:
-		body_color = body_color.lightened(0.45)
-		turret_color = turret_color.lightened(0.45)
+		body_color = body_color.lightened(HIT_FLASH_LIGHTEN)
+		turret_color = turret_color.lightened(HIT_FLASH_LIGHTEN)
 
-	draw_rect(Rect2(-TRACK_HALF_LENGTH, -20.0, TRACK_HALF_LENGTH * 2.0, 8.0), track_color)
-	draw_rect(Rect2(-TRACK_HALF_LENGTH, 12.0, TRACK_HALF_LENGTH * 2.0, 8.0), track_color)
+	_draw_hull(body_color, track_color)
+	_draw_main_turret(turret_color, barrel_color)
+	_draw_machine_gun_turret(turret_color, barrel_color)
+	_draw_health_bar()
 
-	draw_rect(Rect2(-23.0, -13.0, 46.0, 26.0), body_color)
-	draw_rect(Rect2(-23.0, -13.0, 46.0, 26.0), body_color.darkened(0.35), false, 2.0)
 
-	# Straight bar from track to track marks the front of the hull, so the
-	# front and the rear look different even without a turret.
+func _draw_hull(body_color: Color, track_color: Color) -> void:
+	var track_size := Vector2(TRACK_HALF_LENGTH * 2.0, TRACK_HALF_THICKNESS * 2.0)
+	draw_rect(
+		Rect2(Vector2(-TRACK_HALF_LENGTH, -TRACK_OFFSET_Y - TRACK_HALF_THICKNESS), track_size),
+		track_color
+	)
+	draw_rect(
+		Rect2(Vector2(-TRACK_HALF_LENGTH, TRACK_OFFSET_Y - TRACK_HALF_THICKNESS), track_size),
+		track_color
+	)
+
+	var hull_size := Vector2(HULL_HALF_WIDTH * 2.0, HULL_HALF_HEIGHT * 2.0)
+	var hull_rect := Rect2(Vector2(-HULL_HALF_WIDTH, -HULL_HALF_HEIGHT), hull_size)
+	draw_rect(hull_rect, body_color)
+	draw_rect(hull_rect, body_color.darkened(0.35), false, 2.0)
+
+	# A light bar across the nose tells the front from the rear even when the
+	# turret points in a different direction.
 	draw_line(
 		Vector2(FRONT_MARKER_X, -TRACK_HALF_WIDTH),
 		Vector2(FRONT_MARKER_X, TRACK_HALF_WIDTH),
@@ -276,46 +359,72 @@ func _draw() -> void:
 		3.0
 	)
 
-	draw_set_transform(Vector2.ZERO, turret_angle - rotation, Vector2.ONE)
-	draw_rect(Rect2(-12.0, -11.0, 24.0, 22.0), turret_color)
-	draw_rect(Rect2(-12.0, -11.0, 24.0, 22.0), turret_color.darkened(0.35), false, 2.0)
-	draw_line(Vector2(8.0, 0.0), Vector2(MUZZLE_DISTANCE, 0.0), barrel_color, 4.0)
-	if _main_muzzle_flash > 0.0:
-		draw_circle(Vector2(MUZZLE_DISTANCE + 3.0, 0.0), 4.5, Color(1.0, 0.82, 0.35, 0.9))
 
-	# Small machine-gun turret on top of the main turret. It keeps its own
-	# faster world-space angle, so the pivot is placed in main-turret space
-	# while the barrel itself is drawn with machine_gun_angle.
+func _draw_main_turret(turret_color: Color, barrel_color: Color) -> void:
+	draw_set_transform(Vector2.ZERO, turret_angle - rotation, Vector2.ONE)
+	var turret_size := Vector2(TURRET_HALF_WIDTH * 2.0, TURRET_HALF_HEIGHT * 2.0)
+	var turret_rect := Rect2(Vector2(-TURRET_HALF_WIDTH, -TURRET_HALF_HEIGHT), turret_size)
+	draw_rect(turret_rect, turret_color)
+	draw_rect(turret_rect, turret_color.darkened(0.35), false, 2.0)
+	draw_line(
+		Vector2(BARREL_START, 0.0),
+		Vector2(MUZZLE_DISTANCE, 0.0),
+		barrel_color,
+		BARREL_WIDTH
+	)
+	if _main_muzzle_flash > 0.0:
+		draw_circle(
+			Vector2(MUZZLE_DISTANCE + 3.0, 0.0),
+			4.5,
+			MAIN_MUZZLE_FLASH_COLOR
+		)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_machine_gun_turret(turret_color: Color, barrel_color: Color) -> void:
 	var machine_gun_turret_color := turret_color.lightened(0.28)
 	var machine_gun_barrel_color := barrel_color.lightened(0.35)
-	var machine_gun_pivot := MACHINE_GUN_MOUNT.rotated(turret_angle - rotation)
-	draw_set_transform(machine_gun_pivot, machine_gun_angle - rotation, Vector2.ONE)
-	draw_rect(Rect2(-5.0, -4.0, 10.0, 8.0), machine_gun_turret_color)
-	draw_rect(
-		Rect2(-5.0, -4.0, 10.0, 8.0),
-		machine_gun_turret_color.darkened(0.35),
-		false,
-		1.5
+	var pivot := MACHINE_GUN_MOUNT.rotated(turret_angle - rotation)
+	draw_set_transform(pivot, machine_gun_angle - rotation, Vector2.ONE)
+
+	var turret_size := Vector2(
+		MACHINE_GUN_TURRET_HALF_WIDTH * 2.0, MACHINE_GUN_TURRET_HALF_HEIGHT * 2.0
 	)
+	var turret_rect := Rect2(
+		Vector2(-MACHINE_GUN_TURRET_HALF_WIDTH, -MACHINE_GUN_TURRET_HALF_HEIGHT),
+		turret_size
+	)
+	draw_rect(turret_rect, machine_gun_turret_color)
+	draw_rect(turret_rect, machine_gun_turret_color.darkened(0.35), false, 1.5)
 	draw_line(
-		Vector2(3.0, 0.0),
+		Vector2(MACHINE_GUN_BARREL_START, 0.0),
 		Vector2(MACHINE_GUN_BARREL_LENGTH, 0.0),
 		machine_gun_barrel_color,
-		2.5
+		MACHINE_GUN_BARREL_WIDTH
 	)
 	if _machine_gun_muzzle_flash > 0.0:
 		draw_circle(
 			Vector2(MACHINE_GUN_BARREL_LENGTH + 2.0, 0.0),
 			3.0,
-			Color(1.0, 0.92, 0.6, 0.95)
+			MACHINE_GUN_MUZZLE_FLASH_COLOR
 		)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	var bar_width := 36.0
-	var bar_bg := Rect2(-bar_width * 0.5, -31.0, bar_width, 4.0)
-	draw_rect(bar_bg, Color(0.04, 0.04, 0.04, 0.8))
-	var ratio := clampf(float(health) / float(max_health), 0.0, 1.0)
-	var bar_color := Color("67d477") if is_player else Color("e47b60")
+
+func _draw_health_bar() -> void:
+	var bar_background := Rect2(
+		Vector2(-HEALTH_BAR_WIDTH * 0.5, HEALTH_BAR_Y),
+		Vector2(HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT)
+	)
+	draw_rect(bar_background, HEALTH_BAR_BACKGROUND)
+
+	var ratio := 0.0
+	if max_health > 0:
+		ratio = clampf(health / float(max_health), 0.0, 1.0)
+	var bar_color := PLAYER_HEALTH_COLOR if is_player else ENEMY_HEALTH_COLOR
 	if disabled:
-		bar_color = Color("3a3a3a")
-	draw_rect(Rect2(bar_bg.position, Vector2(bar_bg.size.x * ratio, bar_bg.size.y)), bar_color)
+		bar_color = WRECK_HEALTH_COLOR
+	draw_rect(
+		Rect2(bar_background.position, Vector2(bar_background.size.x * ratio, bar_background.size.y)),
+		bar_color
+	)

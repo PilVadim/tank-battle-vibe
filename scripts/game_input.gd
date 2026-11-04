@@ -4,7 +4,8 @@ extends RefCounted
 ## Registers the gameplay actions at runtime, so the project stays
 ## self-contained even when opened for the first time.
 
-
+## Physical key codes keep the track controls in the same place on different
+## keyboard layouts.
 static func ensure_actions() -> void:
 	_ensure_key_action(&"move_forward", KEY_W)
 	_ensure_key_action(&"move_back", KEY_S)
