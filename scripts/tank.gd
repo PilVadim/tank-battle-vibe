@@ -10,6 +10,9 @@ signal fired(muzzle_position: Vector2, direction: Vector2, shooter: Tank, weapon
 signal health_changed(current: float)
 
 const HIT_FLASH_TIME := 0.12
+## Size of the spark burst a destroyed tank throws. Larger than a bullet impact
+## so the kill reads as an explosion.
+const DESTRUCTION_SPARK_SCALE := 1.5
 
 ## The player hull drives and turns faster than the enemy one. Turret speeds
 ## and weapon reloads are deliberately left untouched.
@@ -62,6 +65,8 @@ var _controller: TankController = null
 var _tracks := TrackDrive.new()
 var _main_turret := TurretMount.new()
 var _machine_gun_turret := TurretMount.new()
+## Sparks of this tank's destruction. Drawn between the hull and the turrets.
+var _explosion := SparkSpray.new()
 var _throttle := 0.0
 var _steer := 0.0
 var _machine_gun_held := false
@@ -153,6 +158,7 @@ func set_machine_gun_trigger(held: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_flash_timers(delta)
+	_update_explosion(delta)
 
 	if disabled or not active:
 		velocity = Vector2.ZERO
@@ -251,8 +257,18 @@ func take_damage(amount: float) -> void:
 func _die() -> void:
 	disabled = true
 	deactivate()
+	# The burst starts at the hull centre, i.e. under the turret, and is drawn
+	# by the tank itself so the turrets stay on top of the sparks.
+	_explosion.setup(Vector2.ZERO, DESTRUCTION_SPARK_SCALE, SparkSpray.Spread.FULL_CIRCLE)
 	queue_redraw()
 	died.emit(self)
+
+
+## Runs even for wrecks: physics stops for a disabled tank, but its explosion
+## still has to play out. The expensive work is skipped once it has faded.
+func _update_explosion(delta: float) -> void:
+	if _explosion.advance(delta):
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -261,6 +277,9 @@ func _draw() -> void:
 		TankArt.lighten_for_hit(palette)
 
 	TankArt.draw_hull(self, palette)
+	# Under the turrets: the explosion comes from the hull centre and must not
+	# cover the tank's own silhouette.
+	_explosion.draw_into(self)
 	TankArt.draw_main_turret(self, palette, rotation, turret_angle, _main_muzzle_flash)
 	TankArt.draw_machine_gun_turret(
 		self, palette, rotation, turret_angle, machine_gun_angle, _machine_gun_muzzle_flash

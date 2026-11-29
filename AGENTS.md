@@ -66,7 +66,8 @@ Main (main.gd)                  game flow: waiting / playing / ended / restart
 | `main_gun.gd`, `machine_gun.gd` | Set the numbers and projectile scene for each weapon. |
 | `bullet.gd` | Projectile: deceleration, range limit, ray-cast hits, damage falloff. |
 | `machine_gun_bullet.gd` | Bullet variant that draws a short white dash. |
-| `spark_burst.gd` | Impact sparks, drawn above tanks and bullets. |
+| `spark_spray.gd` | Spark simulation and drawing in local space: cone along the shot or a full circle, optional colour and size. |
+| `spark_burst.gd` | `SparkSpray` wrapped in a `Node2D` for free-floating effects, drawn above tanks and bullets. |
 | `tank_controller.gd` | Interface (`update(tank, delta)`) for input sources. |
 | `player_control.gd` | WASD + mouse control. |
 | `tank_ai.gd` | Base enemy AI: target lookup, track steering, wall/crowd avoidance, lead aiming, fire discipline. Subclasses override `_think()`. |
@@ -126,6 +127,12 @@ player_died / enemies_defeated / status_changed → main.gd → BattleUI
   visibly cross the tracks without registering.
 - `Battle._clear_children` removes children before `queue_free` so a node queued
   for deletion cannot be picked up during the same frame.
+- `Battle.freeze()` clears projectiles and free-floating effects. It does not
+  hide the tank explosion: each tank owns its destruction spark spray and draws
+  it itself, so the wreck keeps exploding on the result screen.
+- The tank draws that spray between the hull and the turrets (`Tank._draw`).
+  Do not spawn it through `Battle.effects_root`: `SparkBurst` sits at `z_index`
+  10, above the whole tank, and would cover the turret.
 - Restart delay is 0.7 s.
 - Enemy squad is 2 smart archetypes (`ENEMY_BEHAVIOURS` in `battle.gd`) plus
   wanderers. Smart AI is deliberately paced: `TankAI.fire_interval` and

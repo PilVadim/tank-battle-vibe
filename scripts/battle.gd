@@ -65,8 +65,9 @@ func clear() -> void:
 	player = null
 
 
-## Stops the battle without removing tanks: wrecks stay visible while all
-## projectiles and effects are cleaned up.
+## Stops the battle without removing tanks: wrecks stay visible, and the tank
+## that ended the match keeps playing its destruction burst, which it draws
+## itself. Projectiles and free-floating effects are cleaned up.
 func freeze() -> void:
 	for tank in _all_tanks():
 		tank.deactivate()
