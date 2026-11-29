@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "yandex": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "$ SUBS Yandex Cloud $",
+      "options": {
+        "baseURL": "https://apps.ai.api.cloud.yandex.net/v1",
+        "headers": {
+          "OpenAI-Project": "b1gm34o1705jsf4j4ahb"
+        }
+      },
+      "models": {
+        "deepseek-v4-flash": {
+          "id": "gpt://b1gm34o1705jsf4j4ahb/deepseek-v4-flash/latest",
+          "name": "DeepSeek V4 Flash",
+          "interleaved": { "field": "reasoning_content" },
+          "limit": { "context": 1000000, "output": 32768 }
+        },
+        "deepseek-v4.1-flash": {
+          "id": "gpt://b1gm34o1705jsf4j4ahb/deepseek-v4.1-flash/latest",
+          "name": "DeepSeek V4.1 Flash",
+          "interleaved": { "field": "reasoning_content" },
+          "limit": { "context": 512000, "output": 32768 },
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        }
+      }
+    }
+  }
+}
