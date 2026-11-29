@@ -49,7 +49,7 @@ func start_battle() -> void:
 ## Picks the behaviour for enemy number `index`. Archetypes come from
 ## ENEMY_BEHAVIOURS in order and the rest of the squad wanders randomly, which
 ## also means the default controller in Tank. Non-null also marks the tank as
-## elite, so the thinking tanks are drawn in the bluer palette.
+## elite, so the thinking tanks are drawn in the violet palette.
 func _enemy_ai(index: int) -> TankController:
 	if index >= ENEMY_BEHAVIOURS.size():
 		return null

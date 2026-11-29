@@ -46,7 +46,7 @@ const HEALTH_BAR_HEIGHT := 4.0
 const HEALTH_BAR_Y := -31.0
 
 # Player, enemy, elite and wreck palettes. Elite tanks are the thinking
-# archetypes; their bluer hull makes them readable at a glance.
+# archetypes; their violet hull makes them readable at a glance.
 const PLAYER_BODY_COLOR := Color("3f9f4b")
 const PLAYER_TRACK_COLOR := Color("1d4a24")
 const PLAYER_TURRET_COLOR := Color("58c468")
@@ -55,10 +55,10 @@ const ENEMY_BODY_COLOR := Color("a35a48")
 const ENEMY_TRACK_COLOR := Color("4f2a24")
 const ENEMY_TURRET_COLOR := Color("c77762")
 const ENEMY_BARREL_COLOR := Color("6e3a2e")
-const ELITE_BODY_COLOR := Color("4d6b9e")
-const ELITE_TRACK_COLOR := Color("232f4a")
-const ELITE_TURRET_COLOR := Color("6d8ac0")
-const ELITE_BARREL_COLOR := Color("36476e")
+const ELITE_BODY_COLOR := Color("9b42a9")
+const ELITE_TRACK_COLOR := Color("49224f")
+const ELITE_TURRET_COLOR := Color("ba5bc8")
+const ELITE_BARREL_COLOR := Color("662a6f")
 const WRECK_BODY_COLOR := Color("252525")
 const WRECK_TRACK_COLOR := Color("151515")
 const WRECK_TURRET_COLOR := Color("343434")
@@ -95,7 +95,7 @@ var active := false
 ## Enemy behaviour to install instead of the default wanderer. The battle sets
 ## this before the tank enters the tree, so each spawn gets its own archetype.
 var ai_controller: TankController = null
-## Thinking enemies draw in the bluer elite palette. Behaviour is unaffected;
+## Thinking enemies draw in the violet elite palette. Behaviour is unaffected;
 ## this is only a visual marker so the player can tell who will hunt them.
 var elite := false
 ## Turret direction in world space. Kept global so that turning the hull never
