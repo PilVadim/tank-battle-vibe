@@ -268,6 +268,11 @@ func _rotate_angle(
 
 
 ## World-space pivot of the machine-gun turret on top of the main turret.
+## The mount is a point fixed on the main turret, so _draw() rotates it in the
+## tank's local frame by `turret_angle - rotation`. Turning that local point
+## into world space multiplies by R(rotation), and the two rotations cancel:
+## R(rotation) * R(turret_angle - rotation) = R(turret_angle). Do not "fix" this
+## to rotate by `turret_angle - rotation` here: that would cancel twice.
 func machine_gun_pivot_position() -> Vector2:
 	return global_position + MACHINE_GUN_MOUNT.rotated(turret_angle)
 
