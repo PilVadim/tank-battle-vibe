@@ -114,7 +114,13 @@ player_died / enemies_defeated / status_changed → main.gd → BattleUI
   range (`Bullet._damage_at`).
 - Bullets use `COLLISION_MASK = 3` (layer 1 tanks, layer 2 walls), ignore the
   shooter's RID and pass through same-team tanks.
-- Point-blank hits must register (see `_first_cast_origin` in `bullet.gd`).
+- Point-blank hits must register (see `_first_cast_origin` and
+  `hit_from_inside` in `bullet.gd`). A ray that starts inside a hull must still
+  report it, otherwise a shell fired while an enemy is ramming passes through.
+- The tank collision box matches the drawn silhouette, tracks included:
+  `RectangleShape2D` 52×40 in `tank.tscn`, which is
+  `TRACK_HALF_LENGTH * 2` by `TRACK_HALF_WIDTH * 2`. Shrinking it lets shells
+  visibly cross the tracks without registering.
 - `Battle._clear_children` removes children before `queue_free` so a node queued
   for deletion cannot be picked up during the same frame.
 - Restart delay is 0.7 s.

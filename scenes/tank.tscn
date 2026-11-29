@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/tank.gd" id="1_tank"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tank"]
-size = Vector2(46, 32)
+size = Vector2(52, 40)
 
 [node name="Tank" type="CharacterBody2D"]
 z_index = 1

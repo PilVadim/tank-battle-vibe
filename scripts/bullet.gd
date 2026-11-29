@@ -99,6 +99,10 @@ func _physics_process(delta: float) -> void:
 	var to := global_position + direction * step
 	var query := PhysicsRayQueryParameters2D.create(from, to, COLLISION_MASK)
 	query.collide_with_areas = false
+	# A ray that starts inside a hull must still report it: at point-blank the
+	# first cast starts at the shooter's hull centre, which can already be
+	# inside an enemy that is ramming. Without this the shell passes through.
+	query.hit_from_inside = true
 	query.exclude = _ignored_rids
 
 	var hit := get_world_2d().direct_space_state.intersect_ray(query)
