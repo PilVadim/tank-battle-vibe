@@ -16,6 +16,14 @@ const PLAYER_HEALTH := 3
 const ENEMY_HEALTH := 2
 const PLAYER_SPAWN_POSITION := Vector2(0.0, 280.0)
 
+## Enemy archetypes in spawn order. The first two are the thinking tanks; the
+## rest wander randomly, so a match never turns into a firing squad. Append
+## more scripts here to add archetypes to the squad.
+const ENEMY_BEHAVIOURS: Array[Script] = [
+	preload("res://scripts/ai_hunter.gd"),
+	preload("res://scripts/ai_orbiter.gd"),
+]
+
 @onready var tanks_root: Node2D = $Tanks
 @onready var projectiles_root: Node2D = $Projectiles
 @onready var effects_root: Node2D = $Effects
@@ -29,11 +37,21 @@ func start_battle() -> void:
 	clear()
 	player = _spawn_tank(true, PLAYER_SPAWN_POSITION, -PI * 0.5)
 	var taken: Array[Vector2] = [player.position]
-	for _i in ENEMY_COUNT:
+	for index in ENEMY_COUNT:
 		var spawn_position := SpawnLayout.find_enemy_spawn(player.position, taken)
 		taken.append(spawn_position)
-		enemies.append(_spawn_tank(false, spawn_position, randf_range(-PI, PI)))
+		enemies.append(
+			_spawn_tank(false, spawn_position, randf_range(-PI, PI), _enemy_ai(index))
+		)
 	_emit_status()
+
+
+## Picks the behaviour for enemy number `index`. Archetypes come from
+## ENEMY_BEHAVIOURS in order and the rest of the squad wanders randomly.
+func _enemy_ai(index: int) -> TankController:
+	if index >= ENEMY_BEHAVIOURS.size():
+		return AIWanderer.new()
+	return ENEMY_BEHAVIOURS[index].new() as TankController
 
 
 ## Removes every tank, projectile and effect. Used before starting a new match.
@@ -72,11 +90,12 @@ func _clear_children(root: Node) -> void:
 
 
 func _spawn_tank(
-	player_controlled: bool, spawn_position: Vector2, facing: float
+	player_controlled: bool, spawn_position: Vector2, facing: float, ai: TankController = null
 ) -> Tank:
 	var tank := TANK_SCENE.instantiate() as Tank
 	tank.is_player = player_controlled
 	tank.max_health = PLAYER_HEALTH if player_controlled else ENEMY_HEALTH
+	tank.ai_controller = ai
 	tank.position = spawn_position
 	tank.rotation = facing
 	tank.turret_angle = facing

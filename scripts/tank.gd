@@ -83,6 +83,9 @@ var health := 2.0
 var disabled := false
 ## Only active tanks react to controller input. The battle toggles this.
 var active := false
+## Enemy behaviour to install instead of the default wanderer. The battle sets
+## this before the tank enters the tree, so each spawn gets its own archetype.
+var ai_controller: TankController = null
 ## Turret direction in world space. Kept global so that turning the hull never
 ## drags the aim away from the mouse; _draw() compensates for the hull rotation.
 var turret_angle := 0.0
@@ -118,7 +121,7 @@ func _install_controller() -> void:
 		_controller = PlayerControl.new()
 		_controller.name = "PlayerControl"
 	else:
-		_controller = TankAI.new()
+		_controller = ai_controller if ai_controller != null else AIWanderer.new()
 		_controller.name = "TankAI"
 	add_child(_controller)
 
