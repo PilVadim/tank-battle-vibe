@@ -6,7 +6,7 @@ extends Node2D
 
 ## Emitted when the projectile hits a tank. The battle uses it for sparks and
 ## other impact effects, keeping visuals out of the projectile itself.
-signal impacted(hit_position: Vector2, hit_direction: Vector2)
+signal impacted(hit_position: Vector2, hit_direction: Vector2, impact_scale: float)
 
 ## Layer 1 contains tanks, layer 2 contains arena walls.
 const COLLISION_MASK := 3
@@ -20,6 +20,8 @@ var shooter: Tank = null
 var max_distance := 900.0
 var start_speed := 780.0
 var base_damage := 1.0
+## Size of the impact sparks, so the machine gun looks lighter than the cannon.
+var impact_scale := 1.0
 
 var _speed := 780.0
 var _traveled := 0.0
@@ -52,6 +54,7 @@ func setup(
 		max_distance = weapon.max_range
 		start_speed = weapon.start_speed
 		base_damage = weapon.base_damage
+		impact_scale = weapon.impact_scale
 	_speed = start_speed
 	rotation = direction.angle()
 
@@ -107,7 +110,7 @@ func _physics_process(delta: float) -> void:
 				_traveled + (hit_position - global_position).dot(direction), 0.0
 			)
 			(collider as Tank).take_damage(_damage_at(hit_distance))
-			impacted.emit(hit_position, direction)
+			impacted.emit(hit_position, direction, impact_scale)
 		global_position = hit["position"]
 		queue_free()
 		return

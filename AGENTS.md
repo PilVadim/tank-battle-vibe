@@ -99,12 +99,17 @@ player_died / enemies_defeated / status_changed → main.gd → BattleUI
 
 ## Invariants (change deliberately)
 
-- Field 900 px; enemies spawn within 360 px of centre; player at `(0, 280)`
-  facing up; `SpawnLayout` enforces player/enemy clearances.
+- Field 900 px; enemies spawn in the upper third of the field
+  (`SpawnLayout.SPAWN_MIN_Y` = -410 to `SPAWN_MAX_Y` = -150, x within 360 px);
+  player at `(0, 280)` facing up; `SpawnLayout` enforces player/enemy clearances.
 - Player HP 3, enemy HP 2, `ENEMY_COUNT` 5.
+- The player hull gets `Tank.PLAYER_HULL_BONUS` (1.25×) on `max_track_speed` and
+  `turn_rate` only, applied in `Tank._ready`. Turret speeds and weapon reloads
+  are identical for both sides.
 - Main gun: 900 px range, 780 px/s start speed, 0.275 s cooldown, 1.0 damage.
 - Machine gun: half range, 10× less damage, 4× faster cooldown; holding it
-  blocks the main gun.
+  blocks the main gun. `Weapon.impact_scale` sizes the impact sparks, so a
+  machine-gun hit throws sparks 4× smaller than a cannon hit.
 - Damage falloff: full damage inside half range, then linear down to ~0 at max
   range (`Bullet._damage_at`).
 - Bullets use `COLLISION_MASK = 3` (layer 1 tanks, layer 2 walls), ignore the

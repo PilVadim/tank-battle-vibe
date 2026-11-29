@@ -37,22 +37,29 @@ const MIN_SPEED := 110.0
 const MAX_SPEED := 310.0
 const MIN_LIFETIME := 0.1
 const MAX_LIFETIME := 0.26
-const MIN_SPARK_LENGTH := 3.0
-const MAX_SPARK_LENGTH := 7.0
+const MIN_SPARK_LENGTH := 20.0
+const MAX_SPARK_LENGTH := 50.0
 const DRAG := 5.0
+const SPARK_WIDTH := 2.0
 const SPARK_COLOR := Color(1.0, 0.88, 0.55)
 ## Above tanks (1) and projectiles (2), so impacts are never hidden.
 const DRAW_Z_INDEX := 10
 
 var _sparks: Array[Spark] = []
 var _time_left := 0.0
+## Scales spark length and thickness. Weapons with a weaker round pass a
+## smaller value so the machine gun never reads like a cannon hit.
+var _size_scale := 1.0
 
 
 ## Fills the burst with random sparks and places it at the impact point.
-func setup(hit_position: Vector2, hit_direction: Vector2) -> void:
+func setup(
+	hit_position: Vector2, hit_direction: Vector2, size_scale := 1.0
+) -> void:
 	z_as_relative = false
 	z_index = DRAW_Z_INDEX
 	global_position = hit_position
+	_size_scale = size_scale
 
 	var base_angle := hit_direction.normalized().angle()
 	for _i in randi_range(MIN_SPARKS, MAX_SPARKS):
@@ -62,7 +69,7 @@ func setup(hit_position: Vector2, hit_direction: Vector2) -> void:
 			Spark.new(
 				Vector2.RIGHT.rotated(angle) * randf_range(MIN_SPEED, MAX_SPEED),
 				lifetime,
-				randf_range(MIN_SPARK_LENGTH, MAX_SPARK_LENGTH)
+				randf_range(MIN_SPARK_LENGTH, MAX_SPARK_LENGTH) * _size_scale
 			)
 		)
 		_time_left = maxf(_time_left, lifetime)
@@ -86,4 +93,4 @@ func _draw() -> void:
 		var tail := spark.velocity.normalized() * spark.length * ratio
 		var color := SPARK_COLOR
 		color.a *= ratio
-		draw_line(spark.position - tail, spark.position, color, 2.0)
+		draw_line(spark.position - tail, spark.position, color, SPARK_WIDTH * _size_scale)

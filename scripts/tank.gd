@@ -14,6 +14,10 @@ const FRONT_MARKER_X := 24.0
 const TURRET_SNAP_ANGLE := 0.006
 const HIT_FLASH_TIME := 0.12
 
+## The player hull drives and turns faster than the enemy one. Turret speeds
+## and weapon reloads are deliberately left untouched.
+const PLAYER_HULL_BONUS := 1.25
+
 # Hull and track geometry in tank-local coordinates.
 const HULL_HALF_WIDTH := 23.0
 const HULL_HALF_HEIGHT := 13.0
@@ -41,7 +45,8 @@ const HEALTH_BAR_WIDTH := 36.0
 const HEALTH_BAR_HEIGHT := 4.0
 const HEALTH_BAR_Y := -31.0
 
-# Player, enemy and wreck palettes.
+# Player, enemy, elite and wreck palettes. Elite tanks are the thinking
+# archetypes; their bluer hull makes them readable at a glance.
 const PLAYER_BODY_COLOR := Color("3f9f4b")
 const PLAYER_TRACK_COLOR := Color("1d4a24")
 const PLAYER_TURRET_COLOR := Color("58c468")
@@ -50,6 +55,10 @@ const ENEMY_BODY_COLOR := Color("a35a48")
 const ENEMY_TRACK_COLOR := Color("4f2a24")
 const ENEMY_TURRET_COLOR := Color("c77762")
 const ENEMY_BARREL_COLOR := Color("6e3a2e")
+const ELITE_BODY_COLOR := Color("4d6b9e")
+const ELITE_TRACK_COLOR := Color("232f4a")
+const ELITE_TURRET_COLOR := Color("6d8ac0")
+const ELITE_BARREL_COLOR := Color("36476e")
 const WRECK_BODY_COLOR := Color("252525")
 const WRECK_TRACK_COLOR := Color("151515")
 const WRECK_TURRET_COLOR := Color("343434")
@@ -86,6 +95,9 @@ var active := false
 ## Enemy behaviour to install instead of the default wanderer. The battle sets
 ## this before the tank enters the tree, so each spawn gets its own archetype.
 var ai_controller: TankController = null
+## Thinking enemies draw in the bluer elite palette. Behaviour is unaffected;
+## this is only a visual marker so the player can tell who will hunt them.
+var elite := false
 ## Turret direction in world space. Kept global so that turning the hull never
 ## drags the aim away from the mouse; _draw() compensates for the hull rotation.
 var turret_angle := 0.0
@@ -109,6 +121,11 @@ var _machine_gun_muzzle_flash := 0.0
 
 func _ready() -> void:
 	add_to_group(&"tanks")
+	# Only the hull gets the player bonus: max_track_speed feeds the tracks and
+	# turn_rate the hull rotation, while turret speeds and reloads keep theirs.
+	if is_player:
+		max_track_speed *= PLAYER_HULL_BONUS
+		turn_rate *= PLAYER_HULL_BONUS
 	health = max_health
 	_turret_target = turret_angle
 	_machine_gun_target = machine_gun_angle
@@ -318,10 +335,10 @@ func _draw() -> void:
 	var turret_color := PLAYER_TURRET_COLOR
 	var barrel_color := PLAYER_BARREL_COLOR
 	if not is_player:
-		body_color = ENEMY_BODY_COLOR
-		track_color = ENEMY_TRACK_COLOR
-		turret_color = ENEMY_TURRET_COLOR
-		barrel_color = ENEMY_BARREL_COLOR
+		body_color = ELITE_BODY_COLOR if elite else ENEMY_BODY_COLOR
+		track_color = ELITE_TRACK_COLOR if elite else ENEMY_TRACK_COLOR
+		turret_color = ELITE_TURRET_COLOR if elite else ENEMY_TURRET_COLOR
+		barrel_color = ELITE_BARREL_COLOR if elite else ENEMY_BARREL_COLOR
 	if disabled:
 		body_color = WRECK_BODY_COLOR
 		track_color = WRECK_TRACK_COLOR

@@ -47,10 +47,12 @@ func start_battle() -> void:
 
 
 ## Picks the behaviour for enemy number `index`. Archetypes come from
-## ENEMY_BEHAVIOURS in order and the rest of the squad wanders randomly.
+## ENEMY_BEHAVIOURS in order and the rest of the squad wanders randomly, which
+## also means the default controller in Tank. Non-null also marks the tank as
+## elite, so the thinking tanks are drawn in the bluer palette.
 func _enemy_ai(index: int) -> TankController:
 	if index >= ENEMY_BEHAVIOURS.size():
-		return AIWanderer.new()
+		return null
 	return ENEMY_BEHAVIOURS[index].new() as TankController
 
 
@@ -96,6 +98,7 @@ func _spawn_tank(
 	tank.is_player = player_controlled
 	tank.max_health = PLAYER_HEALTH if player_controlled else ENEMY_HEALTH
 	tank.ai_controller = ai
+	tank.elite = ai != null
 	tank.position = spawn_position
 	tank.rotation = facing
 	tank.turret_angle = facing
@@ -123,10 +126,12 @@ func _on_tank_fired(
 
 
 ## The projectile only reports the hit; the battle owns the visual effect.
-func _on_bullet_impacted(hit_position: Vector2, hit_direction: Vector2) -> void:
+func _on_bullet_impacted(
+	hit_position: Vector2, hit_direction: Vector2, impact_scale: float
+) -> void:
 	var burst := SparkBurst.new()
 	effects_root.add_child(burst)
-	burst.setup(hit_position, hit_direction)
+	burst.setup(hit_position, hit_direction, impact_scale)
 
 
 func _on_tank_health_changed(_current: float) -> void:

@@ -14,6 +14,8 @@ var start_speed := 780.0
 var base_damage := 1.0
 ## How long the muzzle flash stays visible after a shot.
 var muzzle_flash_time := 0.06
+## Size of the impact sparks relative to a cannon hit.
+var impact_scale := 1.0
 var projectile_scene: PackedScene = null
 
 ## Time left until the next shot can be fired.
