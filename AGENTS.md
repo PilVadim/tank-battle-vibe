@@ -58,7 +58,10 @@ Main (main.gd)                  game flow: waiting / playing / ended / restart
 | --- | --- |
 | `main.gd` | State machine, restart delay, wires `Battle` signals to `BattleUI`. |
 | `battle.gd` | Spawns tanks, instantiates projectiles, owns impact effects, emits match results. |
-| `tank.gd` | Hull, tracks, turret and machine-gun turret, health, firing, procedural drawing. |
+| `tank.gd` | Tank state: health, firing, controller wiring, movement loop. Delegates drawing, aim smoothing and track steering. |
+| `tank_art.gd` | Hull, track, turret and machine-gun geometry plus all palettes; draws them into the tank from `Tank._draw()`. |
+| `turret_mount.gd` | One turret's aim: world-space angle easing toward a target (two instances per tank). |
+| `track_drive.gd` | Differential drive: track speed easing, forward speed and hull turn rate. |
 | `weapon.gd` | Base weapon data: cooldown, range, speed, damage (plain `RefCounted`). |
 | `main_gun.gd`, `machine_gun.gd` | Set the numbers and projectile scene for each weapon. |
 | `bullet.gd` | Projectile: deceleration, range limit, ray-cast hits, damage falloff. |
